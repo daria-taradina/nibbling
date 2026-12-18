@@ -29,15 +29,15 @@ export default function ForgotPasswordPage() {
   return (
     <AuthCard
       title="Reset your password"
-      subtitle="Enter your email and we'll send you a reset link."
+      subtitle="For email test accounts. GitHub, Discord and Google users don't need a password."
       footerText="Remembered it?"
       footerLinkText="Log in"
       footerLinkHref="/login"
     >
       {sent ? (
         <p className="text-sm">
-          If an account exists for <strong>{email}</strong>, a reset link is on its way.
-          It expires in 30 minutes. Check your spam folder too.
+          If an account exists for <strong>{email}</strong>, a reset link was created.
+          Email isn&apos;t connected, so copy the link from the server console. It expires in 30 minutes.
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">

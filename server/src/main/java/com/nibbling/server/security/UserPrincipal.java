@@ -32,7 +32,8 @@ public class UserPrincipal implements UserDetails {
     @Override
     public String getUsername() {
         // Spring Security's "username" concept maps to our login identifier: email.
-        return email;
+        // OAuth-only accounts may have no email, so fall back to the user id.
+        return email != null ? email : id.toString();
     }
 
     @Override

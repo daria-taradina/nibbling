@@ -1,5 +1,6 @@
 -- Daily quiz: question bank, the 5 questions chosen for each day, and one
--- attempt per user per day. Questions are loaded by R__seed_questions.sql.
+-- attempt per user per day. Questions are loaded from resources/data/*.sql
+-- by DataSeeder on startup.
 
 CREATE TABLE questions (
     id BIGSERIAL PRIMARY KEY,

@@ -50,7 +50,7 @@ GRANT ALL ON SCHEMA public TO nibbling;
 
 Required on Postgres 15+ which locks the public schema by default.
 
-The app uses `ddl-auto=update`, so Hibernate creates and updates all tables on startup — no manual SQL needed except for seed data (see below).
+The app uses `ddl-auto=update`, so Hibernate creates and updates all tables on startup, and the question bank is loaded automatically right after (see "Seed questions" below). No manual SQL needed.
 
 ### 2. Backend environment variables
 
@@ -63,14 +63,16 @@ Nothing is hardcoded in `application.properties`. Set these before running:
 | `DB_PASSWORD` | DB password | — required |
 | `JWT_SECRET` | Base64 secret, min 32 bytes | — required |
 | `JWT_EXPIRATION_MS` | Token lifetime in ms | `3600000` (1 h) |
-| `RESEND_API_KEY` | Resend.com API key for email | prints links to console if empty |
-| `RESEND_FROM` | From address for emails | `Nibbling <onboarding@resend.dev>` |
-| `FRONTEND_URL` | Next.js app URL (for email links) | `http://localhost:3000` |
+| `FRONTEND_URL` | Next.js app URL (for OAuth redirects and test email links) | `http://localhost:3000` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins | `http://localhost:3000` |
 | `GITHUB_CLIENT_ID` | GitHub OAuth app client ID | `not-set` (OAuth disabled) |
 | `GITHUB_CLIENT_SECRET` | GitHub OAuth app secret | `not-set` |
 | `DISCORD_CLIENT_ID` | Discord OAuth app client ID | `not-set` |
 | `DISCORD_CLIENT_SECRET` | Discord OAuth app secret | `not-set` |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID | `not-set` |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret | `not-set` |
+| `EMAIL_AUTH_ENABLED` | Email + password login for local testing (`false` = endpoints return 404) | `true` |
+| `SEED_ON_STARTUP` | Load `server/src/main/resources/data/*.sql` on startup | `true` |
 
 **VS Code** — set these in `server/.vscode/launch.json` under the `"env"` key. This file is gitignored so secrets stay local:
 
@@ -112,22 +114,24 @@ cd server
 
 Runs at `http://localhost:8080`. On first run Hibernate creates all tables automatically.
 
-### 4. Seed questions
+### 4. Seed questions (automatic)
 
-After the tables exist, run the seed file once to populate the question bank:
+Seed data lives in `server/src/main/resources/data/` and runs **automatically on every startup**, in filename order, after Hibernate creates the tables:
 
-```bash
-psql "<your-connection-string>" -f server/src/main/resources/db/migration/R__seed_questions.sql
-```
+| File | What it does |
+|---|---|
+| `00_schema_patches.sql` | Small schema fixes Hibernate can't make on an existing DB (nullable `users.email`, `TEXT` question columns, unique indexes the upserts need) |
+| `01_questions_starter.sql` | The original 12 questions |
+| `02_questions_more.sql` | 113 more questions. Together: 50 easy, 50 medium, 25 hard = **25 days** with no repeats |
 
-Re-run it any time the file changes — every statement is an upsert, so it's safe to repeat.
+Every statement is an upsert keyed by `slug`, so restarting is safe and edits to a question are applied in place. To add more days, add a new file such as `03_questions_more.sql` in the same format: each day needs 2 easy, 2 medium and 1 hard question. Set `SEED_ON_STARTUP=false` to skip seeding.
 
-If your tables are missing unique constraints (created by an older Hibernate run before the constraints were added), run these first:
+You can still run a file by hand if you want: `psql "<connection-string>" -f server/src/main/resources/data/02_questions_more.sql`.
+
+If your `attempts` table was created by an older Hibernate run and is missing its unique constraint, add it once:
 
 ```sql
-ALTER TABLE questions        ADD CONSTRAINT uq_questions_slug       UNIQUE (slug);
-ALTER TABLE question_options ADD CONSTRAINT uq_question_options_key UNIQUE (question_id, option_key);
-ALTER TABLE attempts         ADD CONSTRAINT uq_attempt_user_day     UNIQUE (user_id, puzzle_date);
+ALTER TABLE attempts ADD CONSTRAINT uq_attempt_user_day UNIQUE (user_id, puzzle_date);
 ```
 
 ### 5. Frontend environment variables
@@ -136,6 +140,8 @@ Create `client/.env.local`:
 
 ```
 NEXT_PUBLIC_API_URL=http://localhost:8080
+# Optional: hide the email/password test login (default: shown)
+# NEXT_PUBLIC_EMAIL_AUTH=false
 ```
 
 ### 6. Run the frontend
@@ -150,13 +156,40 @@ Runs at `http://localhost:3000`.
 
 ---
 
-## OAuth setup (optional for local dev)
+## Sign-in
 
-GitHub and Discord sign-in work when both sets of credentials are set. Without them the server still starts — OAuth buttons just won't complete.
+There's no sign-up form. Players sign in with **GitHub, Discord or Google**, and the account is created automatically the first time. Accounts are matched by the provider's user id, so accounts without an email (for example Discord accounts made with a phone number) work too. If a provider shares a *verified* email that already belongs to a Nibbling account, the two are linked.
 
-**GitHub** — create an OAuth app at github.com/settings/developers. Callback URL: `http://localhost:8080/login/oauth2/code/github`
+**Email + password is kept for local testing only.** Use "Create a test account" on the login page. Nothing is emailed (Resend was removed): verification and password-reset links are printed in the server console, e.g.
 
-**Discord** — create an application at discord.com/developers. Redirect URL: `http://localhost:8080/login/oauth2/code/discord`
+```
+[email not sent - local testing] Password reset for you@example.com: http://localhost:3000/reset-password?token=...
+```
+
+To turn email login off later, set `EMAIL_AUTH_ENABLED=false` on the server and `NEXT_PUBLIC_EMAIL_AUTH=false` on the frontend.
+
+### OAuth setup
+
+Each provider works once its client ID and secret are set. Without them the server still starts; that button just won't complete. For production, register the same paths on your Render URL (e.g. `https://<service>.onrender.com/login/oauth2/code/github`) and set `FRONTEND_URL` to your Vercel URL.
+
+**GitHub**: create an OAuth app at github.com/settings/developers. Callback URL: `http://localhost:8080/login/oauth2/code/github`
+
+**Discord**: create an application at discord.com/developers. Redirect URL: `http://localhost:8080/login/oauth2/code/discord`
+
+**Google**: in Google Cloud Console, go to APIs & Services, set up the OAuth consent screen (External), then Credentials > Create credentials > OAuth client ID > Web application. Authorized redirect URI: `http://localhost:8080/login/oauth2/code/google`. While the consent screen is in "Testing" mode, only the test users you add can sign in; publish it to let anyone in. Only the basic `profile` and `email` scopes are used.
+
+---
+
+## Keep the backend awake
+
+Render's free plan puts the API to sleep after 15 minutes without traffic, and the next visitor waits about a minute for it to wake up. `GET /api/health` is a public, lightweight endpoint (it doesn't touch the database) for something to ping:
+
+1. **UptimeRobot (main option):** sign up free at uptimerobot.com, then Add New Monitor > HTTP(s) > URL `https://<service>.onrender.com/api/health`, interval 5 minutes. You also get an email if the API goes down.
+2. **GitHub Actions (backup, already in the repo):** `.github/workflows/keep-alive.yml` pings every 10 minutes. Turn it on by adding a repository variable: Settings > Secrets and variables > Actions > Variables > `BACKEND_URL` = `https://<service>.onrender.com`. GitHub can run scheduled jobs late and pauses them after 60 days without commits, so don't rely on it alone.
+
+One free service running all month fits inside Render's 750 free instance hours, but a second always-on free service in the same workspace would not.
+
+Optional: in Render, set the service's Health Check Path to `/api/health`.
 
 ---
 
@@ -164,7 +197,15 @@ GitHub and Discord sign-in work when both sets of credentials are set. Without t
 
 All endpoints under `/api/challenges/*` and `/api/auth/me` require a valid JWT in the `Authorization: Bearer <token>` header.
 
+### Health
+
+```
+GET  /api/health                                                  → 200 { "status": "ok" }   (public)
+```
+
 ### Auth
+
+OAuth sign-in starts at `/oauth2/authorization/{github|discord|google}` (a full-page link, not a fetch). The email endpoints below are for local testing and return 404 when `EMAIL_AUTH_ENABLED=false`.
 
 ```
 POST /api/auth/register            { username, email, password }  → 201 AuthResponse
@@ -232,7 +273,7 @@ GET  /api/share/{token}  → ShareResultView
 
 ## Schema notes
 
-The app uses `ddl-auto=update` (Hibernate manages the schema). Flyway migrations in `server/src/main/resources/db/migration/` exist as documentation and for future use but are currently disabled.
+The app uses `ddl-auto=update` (Hibernate manages the schema). Flyway migrations in `server/src/main/resources/db/migration/` exist as documentation and for future use but are currently disabled. Fixes Hibernate can't apply to an existing database go in `server/src/main/resources/data/00_schema_patches.sql`, which runs on every startup.
 
 Tables created on first run: `users`, `auth_tokens`, `oauth_accounts`, `questions`, `question_options`, `daily_challenges`, `daily_challenge_questions`, `attempts`, `attempt_answers`.
 

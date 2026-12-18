@@ -4,6 +4,12 @@ import { getToken } from "@/lib/auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
+// Email + password sign-in is kept for local testing only. GitHub, Discord and
+// Google are the real way in. Set NEXT_PUBLIC_EMAIL_AUTH=false to hide the
+// email form and the test sign-up page (pair it with EMAIL_AUTH_ENABLED=false
+// on the server).
+export const EMAIL_AUTH_ENABLED = process.env.NEXT_PUBLIC_EMAIL_AUTH !== "false";
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -35,7 +41,7 @@ export interface UserSummary {
 }
 
 // What /login and /register return. NOTE the field is "accessToken",
-// not "token" (only the GitHub/Discord redirect uses #token=...).
+// not "token" (only the GitHub/Discord/Google redirect uses #token=...).
 export interface AuthResponse {
   accessToken: string;
   tokenType: string;
@@ -112,7 +118,7 @@ export function resetPassword(token: string, newPassword: string) {
   );
 }
 
-// ---- GitHub / Discord sign-in ----
+// ---- GitHub / Discord / Google sign-in ----
 // These are full-page links, not fetch calls. The backend sends the user to
 // the provider, then back to /oauth/callback with a token.
 
@@ -124,11 +130,14 @@ export function discordLoginUrl() {
   return `${API_URL}/oauth2/authorization/discord`;
 }
 
-// Messages for /login?error=... after a failed GitHub/Discord sign-in.
+export function googleLoginUrl() {
+  return `${API_URL}/oauth2/authorization/google`;
+}
+
+// Messages for /login?error=... after a failed GitHub/Discord/Google sign-in.
+// (Accounts without an email are fine now, so there's no "email required" error.)
 export const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   oauth: "Sign-in didn't finish. Try again.",
-  oauth_email:
-    "We couldn't get a verified email from that account. Verify your email with GitHub or Discord, then try again.",
 };
 
 // ---- Daily quiz ----

@@ -1,8 +1,10 @@
--- Repeatable migration: re-runs automatically whenever this file changes.
--- Every statement is an upsert keyed by slug, so edits are applied in place.
--- NOTE: removing an option from a question here does NOT delete the old row;
--- add a normal migration for that. Questions are never deleted by this file.
--- All questions below are SAMPLE content: review and replace before real use.
+-- Starter question bank (the original 12 questions).
+-- Loaded automatically on startup by DataSeeder (files run in name order).
+-- Every statement is an upsert keyed by slug, so edits are applied in place
+-- and re-running is safe.
+-- NOTE: removing an option from a question here does NOT delete the old row.
+-- Questions are never deleted by this file. New questions are inserted as
+-- APPROVED; an existing question's status is never changed by a re-run.
 
 WITH q AS (
     INSERT INTO questions (slug, topic, difficulty, kind, prompt_md, code_snippet, explanation_md, status)
