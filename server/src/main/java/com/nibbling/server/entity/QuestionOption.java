@@ -21,7 +21,7 @@ public class QuestionOption {
     @Column(name = "position", nullable = false)
     private int position;
 
-    @Column(name = "label", nullable = false)
+    @Column(name = "label", nullable = false, columnDefinition = "TEXT")
     private String label;
 
     @Column(name = "is_correct", nullable = false)

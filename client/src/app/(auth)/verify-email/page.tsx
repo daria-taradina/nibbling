@@ -31,7 +31,7 @@ function ResendForm() {
   }
 
   if (sent) {
-    return <p className="text-sm">If that account needs verifying, a new link is on its way.</p>;
+    return <p className="text-sm">If that account needs verifying, a new link was printed in the server console.</p>;
   }
 
   return (

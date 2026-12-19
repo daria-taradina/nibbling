@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 
-// One quiz question. Content is loaded by the R__seed_questions migration, so
+// One quiz question. Content is loaded from resources/data/*.sql on startup, so
 // the app only reads these rows. Never send isCorrect/explanation to the client
 // before an attempt is submitted.
 @Entity
@@ -30,13 +30,14 @@ public class Question {
     @Column(name = "kind", length = 20, nullable = false)
     private QuestionKind kind;
 
-    @Column(name = "prompt_md", nullable = false)
+    // TEXT, not the default varchar(255): prompts, code and explanations can be long.
+    @Column(name = "prompt_md", nullable = false, columnDefinition = "TEXT")
     private String promptMd;
 
-    @Column(name = "code_snippet")
+    @Column(name = "code_snippet", columnDefinition = "TEXT")
     private String codeSnippet;
 
-    @Column(name = "explanation_md", nullable = false)
+    @Column(name = "explanation_md", nullable = false, columnDefinition = "TEXT")
     private String explanationMd;
 
     @Enumerated(EnumType.STRING)

@@ -5,12 +5,28 @@ import { useRouter } from "next/navigation";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { GithubIcon } from "@/components/icons/GithubIcon";
-import { DiscordIcon } from "@/components/icons/DiscordIcon";
-import { register, githubLoginUrl, discordLoginUrl, ApiError } from "@/lib/api";
+import { OAuthButtons } from "@/components/auth/OAuthButtons";
+import { register, EMAIL_AUTH_ENABLED, ApiError } from "@/lib/api";
 import { setToken } from "@/lib/auth";
 
+// There's no real sign-up any more: GitHub, Discord and Google create the
+// account on first sign-in. This page only makes email accounts for local
+// testing, and disappears when NEXT_PUBLIC_EMAIL_AUTH=false.
 export default function RegisterPage() {
+  if (!EMAIL_AUTH_ENABLED) {
+    return (
+      <AuthCard
+        title="No sign-up needed"
+        subtitle="Sign in with GitHub, Discord or Google. Your account is created automatically."
+      >
+        <OAuthButtons />
+      </AuthCard>
+    );
+  }
+  return <TestAccountForm />;
+}
+
+function TestAccountForm() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -42,8 +58,8 @@ export default function RegisterPage() {
 
   return (
     <AuthCard
-      title="Start your streak"
-      subtitle="One challenge a day. Watch your companion grow."
+      title="Create a test account"
+      subtitle="Email accounts are for local testing. Everyone else signs in with GitHub, Discord or Google."
       footerText="Already have an account?"
       footerLinkText="Log in"
       footerLinkHref="/login"
@@ -89,30 +105,12 @@ export default function RegisterPage() {
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <Button type="submit" loading={loading}>
-          Create account
+          Create test account
         </Button>
+        <p className="text-xs text-ink-bg/50 dark:text-cream-bg/50">
+          No email is sent. The verification link is printed in the server console.
+        </p>
       </form>
-
-      <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1 bg-cream-border dark:bg-ink-border" />
-        <span className="text-xs text-ink-bg/40 dark:text-cream-bg/40">or</span>
-        <div className="h-px flex-1 bg-cream-border dark:bg-ink-border" />
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <a href={githubLoginUrl()}>
-          <Button type="button" variant="oauth">
-            <GithubIcon />
-            Continue with GitHub
-          </Button>
-        </a>
-        <a href={discordLoginUrl()}>
-          <Button type="button" variant="oauth">
-            <DiscordIcon />
-            Continue with Discord
-          </Button>
-        </a>
-      </div>
     </AuthCard>
   );
 }

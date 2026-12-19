@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { AuthCard } from "@/components/auth/AuthCard";
-import { setToken } from "@/lib/auth";
+import { getToken, setToken } from "@/lib/auth";
 
-// The backend sends people here after GitHub/Discord sign-in:
+// The backend sends people here after GitHub/Discord/Google sign-in:
 //   /oauth/callback#token=...
 // The token is in the "#" part, which browsers never send to any server.
 export default function OAuthCallbackPage() {
@@ -14,16 +14,18 @@ export default function OAuthCallbackPage() {
   useEffect(() => {
     const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
 
-    // Wipe the token from the address bar and browser history right away.
-    window.history.replaceState(null, "", window.location.pathname);
-
-    if (!token) {
-      // Login already knows how to show this error.
-      router.replace("/login?error=oauth");
+    if (token) {
+      // Wipe the token from the address bar and browser history right away.
+      window.history.replaceState(null, "", window.location.pathname);
+      setToken(token);
+      router.replace("/");
       return;
     }
-    setToken(token);
-    router.replace("/");
+
+    // No token in the URL. In development React runs this effect twice
+    // (Strict Mode): the first run already saved the token and cleared the
+    // URL, so only show the error if nothing was saved.
+    router.replace(getToken() ? "/" : "/login?error=oauth");
   }, [router]);
 
   return (

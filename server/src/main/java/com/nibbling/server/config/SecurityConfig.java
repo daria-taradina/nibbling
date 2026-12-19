@@ -81,10 +81,12 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_POSTS).permitAll()
+                // Keep-alive ping. Any method, since some monitors send HEAD.
+                .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/oauth2/**", "/login/oauth2/**", "/error").permitAll()
                 .anyRequest().authenticated()
             )
-            // GitHub + Discord sign-in. Starts at /oauth2/authorization/{provider}.
+            // GitHub, Discord + Google sign-in. Starts at /oauth2/authorization/{provider}.
             .oauth2Login(oauth -> oauth
                 .userInfoEndpoint(userInfo -> userInfo.userService(oAuth2UserService))
                 .successHandler(oAuth2SuccessHandler)
