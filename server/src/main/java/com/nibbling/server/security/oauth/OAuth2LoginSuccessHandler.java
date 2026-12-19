@@ -3,7 +3,6 @@ package com.nibbling.server.security.oauth;
 import com.nibbling.server.entity.User;
 import com.nibbling.server.security.JwtService;
 import com.nibbling.server.service.OAuthAccountService;
-import com.nibbling.server.service.OAuthAccountService.OAuthEmailRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -22,7 +21,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * After GitHub/Discord says "this person is who they claim", find or create
+ * After GitHub/Discord/Google says "this person is who they claim", find or create
  * the Nibbling account, issue our own JWT, and send the browser back to the
  * frontend. The token goes in the URL *fragment* (#token=...), which browsers
  * never send to servers, so it doesn't end up in any server logs.
@@ -62,10 +61,9 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
                     principal.getAttribute(CustomOAuth2UserService.ATTR_USERNAME)
             );
 
+            // user.getEmail() may be null (e.g. a Discord account with no email).
             String jwt = jwtService.generateToken(user.getId(), user.getEmail());
             target = frontendUrl + "/oauth/callback#token=" + URLEncoder.encode(jwt, StandardCharsets.UTF_8);
-        } catch (OAuthEmailRequiredException e) {
-            target = frontendUrl + "/login?error=oauth_email";
         } catch (Exception e) {
             log.error("OAuth sign-in failed after provider approval", e);
             target = frontendUrl + "/login?error=oauth";

@@ -2,6 +2,7 @@ package com.nibbling.server.security;
 
 import com.nibbling.server.config.JwtProperties;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -38,17 +39,20 @@ public class JwtService {
         this.key = Keys.hmacShaKeyFor(secretBytes);
     }
 
+    // email may be null for OAuth accounts that don't share one. Only the
+    // subject (user id) is read back, so the email claim is informational.
     public String generateToken(UUID userId, String email) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + properties.getExpirationMs());
 
-        return Jwts.builder()
+        JwtBuilder builder = Jwts.builder()
                 .subject(userId.toString())
-                .claim("email", email)
                 .issuedAt(now)
-                .expiration(expiry)
-                .signWith(key)
-                .compact();
+                .expiration(expiry);
+        if (email != null) {
+            builder.claim("email", email);
+        }
+        return builder.signWith(key).compact();
     }
 
     public UUID extractUserId(String token) {

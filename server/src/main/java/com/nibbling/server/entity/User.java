@@ -19,7 +19,11 @@ public class User {
     @Column(name = "username", length = 30, nullable = false, unique = true)
     private String username;
 
-    @Column(name = "email", length = 255, nullable = false, unique = true)
+    // Nullable: Discord (and sometimes GitHub/Google) accounts don't share a
+    // verified email. Those users are identified by their linked OAuthAccount.
+    // Postgres allows many NULLs in a UNIQUE column, so this stays unique.
+    // Existing databases are patched by data/00_schema_patches.sql on startup.
+    @Column(name = "email", length = 255, unique = true)
     private String email;
 
     // Nullable on purpose: once GitHub OAuth lands, those accounts won't have

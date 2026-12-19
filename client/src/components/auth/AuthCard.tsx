@@ -6,9 +6,10 @@ interface AuthCardProps {
   title: string;
   subtitle: string;
   children: ReactNode;
-  footerText: string;
-  footerLinkText: string;
-  footerLinkHref: string;
+  // Optional: the login page has no "sign up" link any more.
+  footerText?: string;
+  footerLinkText?: string;
+  footerLinkHref?: string;
 }
 
 export function AuthCard({ title, subtitle, children, footerText, footerLinkText, footerLinkHref }: AuthCardProps) {
@@ -28,12 +29,19 @@ export function AuthCard({ title, subtitle, children, footerText, footerLinkText
           {children}
         </div>
 
-        <p className="mt-6 text-center text-sm text-ink-bg/60 dark:text-cream-bg/60">
-          {footerText}{" "}
-          <Link href={footerLinkHref} className="font-medium text-nibbling-500 hover:underline dark:text-nibbling-600">
-            {footerLinkText}
-          </Link>
-        </p>
+        {footerText && (
+          <p className="mt-6 text-center text-sm text-ink-bg/60 dark:text-cream-bg/60">
+            {footerText}{" "}
+            {footerLinkHref && footerLinkText && (
+              <Link
+                href={footerLinkHref}
+                className="font-medium text-nibbling-500 hover:underline dark:text-nibbling-600"
+              >
+                {footerLinkText}
+              </Link>
+            )}
+          </p>
+        )}
       </div>
     </main>
   );

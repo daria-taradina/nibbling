@@ -26,14 +26,18 @@ public class OAuthAccountService {
     }
 
     /**
-     * 1. Already linked?                      -> that user.
-     * 2. A user with the same verified email? -> link to them.
-     * 3. Otherwise                            -> create a new user.
+     * Users are identified by (provider, provider's user id), never by email,
+     * so an account without an email (common on Discord) signs in fine.
+     *
+     * 1. Already linked?                                -> that user.
+     * 2. Provider gave a VERIFIED email we already have? -> link to that user.
+     * 3. Otherwise                                      -> create a new user
+     *    (with the verified email if there is one, or no email at all).
      */
     @Transactional
     public User findOrCreateUser(String provider, String providerUserId, String email,
                                  boolean emailVerified, String usernameHint) {
-        if (providerUserId == null || providerUserId.isBlank()) {
+        if (providerUserId == null || providerUserId.isBlank() || "null".equals(providerUserId)) {
             throw new IllegalArgumentException("Provider did not return a user id");
         }
 
@@ -43,30 +47,35 @@ public class OAuthAccountService {
             return linked.get().getUser();
         }
 
-        // Only trust an email the provider has verified. Otherwise anyone could
-        // add someone else's address to a GitHub/Discord account and take over
-        // the matching Nibbling account.
-        if (email == null || email.isBlank() || !emailVerified) {
-            throw new OAuthEmailRequiredException();
-        }
-        String normalizedEmail = email.toLowerCase(Locale.ROOT);
+        // Only use an email the provider has verified. An unverified one is
+        // ignored completely: linking on it would let anyone add someone else's
+        // address to a Discord account and take over the matching Nibbling
+        // account, and storing it could clash with the real owner's account.
+        String verifiedEmail = (email != null && !email.isBlank() && emailVerified)
+                ? email.trim().toLowerCase(Locale.ROOT)
+                : null;
 
-        User user = userRepository.findByEmail(normalizedEmail)
-                .map(existing -> {
-                    if (!existing.isEmailVerified()) {
-                        // Someone signed up with this email but never proved they own it.
-                        // The provider just proved the real owner is here, so remove the
-                        // unproven password to stop a pre-registered account being hijacked.
-                        existing.setPassword(null);
-                        existing.setEmailVerified(true);
-                    }
-                    return existing;
-                })
-                .orElseGet(() -> {
-                    User created = new User(uniqueUsername(usernameHint), normalizedEmail, null);
-                    created.setEmailVerified(true);
-                    return userRepository.save(created);
-                });
+        User user = null;
+        if (verifiedEmail != null) {
+            user = userRepository.findByEmail(verifiedEmail)
+                    .map(existing -> {
+                        if (!existing.isEmailVerified()) {
+                            // Someone signed up with this email but never proved they own it.
+                            // The provider just proved the real owner is here, so remove the
+                            // unproven password to stop a pre-registered account being hijacked.
+                            existing.setPassword(null);
+                            existing.setEmailVerified(true);
+                        }
+                        return existing;
+                    })
+                    .orElse(null);
+        }
+
+        if (user == null) {
+            User created = new User(uniqueUsername(usernameHint), verifiedEmail, null);
+            created.setEmailVerified(verifiedEmail != null);
+            user = userRepository.save(created);
+        }
 
         oAuthAccountRepository.save(new OAuthAccount(user, provider, providerUserId));
         return user;
@@ -88,12 +97,5 @@ public class OAuthAccountService {
             candidate = base + "_" + (1000 + random.nextInt(9000));
         }
         return candidate;
-    }
-
-    // The provider didn't share a verified email, which every account needs.
-    public static class OAuthEmailRequiredException extends RuntimeException {
-        public OAuthEmailRequiredException() {
-            super("A verified email is required to sign in");
-        }
     }
 }
